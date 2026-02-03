@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CoC 地雷詳細表 チェッカー</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700&display=swap');
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #f4f4f5;
+        }
+        .check-grid {
+            display: grid;
+            grid-template-columns: auto 1fr;
+            align-items: center;
+            gap: 12px;
+            padding: 4px 0;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .radio-group {
+            display: flex;
+            gap: 8px;
+        }
+        .radio-btn {
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #d1d5db;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: bold;
+            transition: all 0.2s;
+            user-select: none;
+        }
+        .radio-btn.active-1 { background-color: #ef4444; border-color: #ef4444; color: white; }
+        .radio-btn.active-2 { background-color: #f59e0b; border-color: #f59e0b; color: white; }
+        .radio-btn.active-3 { background-color: #10b981; border-color: #10b981; color: white; }
+        
+        @media print {
+            .no-print { display: none; }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-5xl mx-auto bg-white shadow-xl rounded-lg overflow-hidden" id="capture-area">
+        <header class="bg-slate-800 text-white p-6">
+            <h1 class="text-2xl font-bold">CoC 地雷詳細表</h1>
+            <div class="mt-4 flex flex-wrap gap-4 text-sm">
+                <div><span class="inline-block w-3 h-3 bg-red-500 rounded-sm mr-1"></span>1：要素があるシナリオは通過したくない</div>
+                <div><span class="inline-block w-3 h-3 bg-amber-500 rounded-sm mr-1"></span>2：通過には問題ないがやや不快には思う</div>
+                <div><span class="inline-block w-3 h-3 bg-emerald-500 rounded-sm mr-1"></span>3：特に問題ない</div>
+            </div>
+            <div class="mt-4">
+                <label class="block text-sm opacity-80">名前</label>
+                <input type="text" id="user-name" class="bg-transparent border-b border-white outline-none w-64 text-lg" placeholder="未入力">
+            </div>
+        </header>
+
+        <div class="p-6 grid grid-cols-1 lg:grid-cols-2 gap-8" id="content-main">
+            <!-- 各セクションはJSで生成 -->
+        </div>
+
+        <div class="p-6 border-t border-gray-200">
+            <label class="block font-bold mb-2">備考欄</label>
+            <textarea id="remarks" class="w-full h-32 p-3 border rounded-md resize-none" placeholder="人や場合による条件などは、こちらに記入してください。"></textarea>
+        </div>
+
+        <footer class="bg-gray-50 p-6 no-print flex flex-wrap gap-4">
+            <button onclick="downloadText()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-bold shadow-md transition">
+                .txtで保存
+            </button>
+            <button onclick="window.print()" class="bg-slate-600 hover:bg-slate-700 text-white px-6 py-2 rounded-lg font-bold shadow-md transition">
+                PDF/印刷（画像保存用）
+            </button>
+            <button onclick="resetChecks()" class="bg-gray-300 hover:bg-gray-400 text-gray-800 px-6 py-2 rounded-lg font-bold transition">
+                リセット
+            </button>
+        </footer>
+    </div>
+
+    <script>
+        const data = [
+            {
+                category: "【描写/展開等】",
+                items: [
+                    "グロテスクな表現", "グロテスクな音声/画像", "ホラー要素の多い描写", "ホラー要素の多い音声/画像",
+                    "びっくり系の演出（ジャンプスケア）", "過激ないじめ等の表現", "性行為等の性的描写", "痴漢/強姦等の性暴力描写",
+                    "嘔吐/排泄描写", "未成年キャラへの残酷描写", "未成年キャラの犯罪描写", "人間以外の動物に対する残酷描写",
+                    "近親相姦", "妊娠や堕胎", "性転換", "同性愛", "下ネタ", "特殊性癖/異常性癖", "自殺表現", "薬物",
+                    "カニバリズム", "精神病/発達障害", "実在の病気", "実在の事件", "実在の宗教", "実在の人物（偉人等）",
+                    "実在の人物（犯罪者等）", "戦争", "自然災害", "男尊女卑/女尊男卑", "集合体（画像）", "昆虫（画像）",
+                    "NTR/当て馬系展開", "リアルアイデアに成功しないと先に進めないイベント", "リアルアイデアに成功しないとバッドエンド",
+                    "作者の脳内当てが必要な謎解き", "リアルタイムで時間制限要素", "PvP（PCの意思によるもの）", "PvP（洗脳や発狂によるもの）",
+                    "リアルINTが必要（なぞとき、ひらめき要素等）", "リアルEDUが必要（英語、歴史知識等）", "シナリオ独自のルールが多い（特殊戦闘等）",
+                    "ストーリーに直接関係無い茶番用イベント", "整合性に欠けるストーリー", "NPCの行動理念があやふやな展開",
+                    "“PL”に罠を仕掛ける展開", "極端に描写例が少なく、アドリブ依存度が高い", "確定で負けイベが発生する",
+                    "NPCが活躍しすぎてPCの存在意義が薄れる展開", "無駄に（演出のため）NPCが死ぬ", "トロッコ問題のような選択をPCに投げられる",
+                    "万能系(メアリー・スー系)NPCが登場する"
+                ]
+            },
+            {
+                category: "【シナリオ種別】",
+                items: [
+                    "ソロシナリオ", "タイマンシナリオ(KPCと1:1)", "うちよそ", "大人数シナリオ", "RP重視", "エモシナリオ",
+                    "戦闘重視", "秘匿HO", "SAN値回復シナリオ", "倫理観を問われる（トロッコ問題等）", "謎解き（リアルINT）",
+                    "クラシック寄り", "恋愛要素多", "エロ/下ネタを含む", "PvP前提シナリオ", "ギャグシナリオ"
+                ]
+            },
+            {
+                category: "【ロスト関係】（事前情報が無い前提）",
+                items: [
+                    "PCの確定ロスト", "重要NPCの確定ロスト", "新規KPCの確定ロスト", "継続KPCの確定ロスト",
+                    "特定のHOのPCが確定ロスト", "確定で全生還が不可", "死亡したPCの蘇り(シナリオ内)", "死亡したNPCの蘇り(シナリオ内)",
+                    "ロストPC限定（救済無し）", "ロストPC救済", "ロストKPC限定（救済無し）", "ロストKPC救済",
+                    "永久ロスト扱い（救済不可）", "確定でPCに余命が決められる", "確定で継続可否に関わる後遺症",
+                    "継続不可が確定で実質的なPCの死亡/世界の滅亡", "ヒントや忠告が無い即死トラップ", "高ロスト（終盤で死にやすい）",
+                    "高ロスト（序盤や中盤も死にやすい）"
+                ]
+            },
+            {
+                category: "【シナリオ設定・世界観等】",
+                items: [
+                    "神話的事象の独自解釈", "雑なニャル様こじつけ設定", "極端にクトゥルフ要素が少ない", "学生/子供PCシナリオ",
+                    "警察/刑事PCシナリオ", "ヤクザ/マフィアPCシナリオ", "時代物日本（大正等）", "時代物海外（ガスライト等）",
+                    "ホラー/怪談/都市伝説メイン", "クトゥルフ以外の神話がモチーフ", "アーカム等原作準拠設定", "スチームパンク",
+                    "SF設定", "未来/タイムスリップ", "パラレルワールド", "ファンタジー", "ニチアサ風", "世界滅亡後",
+                    "世界観や時代背景が事前情報と違う", "軽度なメタフィクション要素", "根幹にメタフィクション要素がある", "原作/元ネタがある"
+                ]
+            },
+            {
+                category: "【RP】（強制される場合）",
+                items: [
+                    "子供RP", "異性RP", "感情的になるRP", "発狂RP", "サイコパスRP", "暴力/虐待/いじめRP",
+                    "PC/NPCへの説得RP", "死ぬ前の別れの言葉RP", "エモRP", "恋愛RP(異性)", "恋愛RP(同性)", "センシティブRP"
+                ]
+            },
+            {
+                category: "【PCが行う行動・設定】",
+                items: [
+                    "PCに犯罪歴が付く", "PCによるいじめが行われる", "PCによる動物虐待が行われる", "PCによる児童虐待が行われる",
+                    "PCによる性的な暴力が行われる", "PCによる猟奇事件が行われる", "PCが自殺衝動を持っている", "PCが殺人衝動を持っている",
+                    "PCが拷問をする", "PCがハラスメント行為をする", "PCが既に死んだ人間である", "PCが人間ではない",
+                    "PCが他PCへ糾弾する", "PCが確定で発狂するシーンがある", "無自覚のまま発狂している", "PC/NPC間で性的接触がある",
+                    "PC間で性的接触がある", "異性NPCに対して恋愛感情を持つ", "異性PCに対して恋愛感情を持つ", "同性NPCに対して恋愛感情を持つ",
+                    "同性PCに対して恋愛感情を持つ", "PCがNPCを殺害する必要がある", "PC/KPCがクローン等、本人ではない",
+                    "描写によってPCの感情や行動を強制される", "神話的事象によってPCの感情や行動を強制される", "口調や話し方を強制される",
+                    "詳細までPC設定を練る必要がある", "ゾーキングが必要", "人間ができるレベルの特殊技能/能力", "人間ができないレベルの特殊技能/能力",
+                    "回数制限がある能力や技能を持っている"
+                ]
+            },
+            {
+                category: "【PCが受ける行動・設定】",
+                items: [
+                    "PCがいじめを受ける", "PCが虐待を受ける", "PCが性的な暴力を受ける", "PCのペットに対する残酷描写が入る",
+                    "PCが拷問を受ける", "PCがハラスメント行為を受ける", "PCが他PCから糾弾される", "PC内で1対多/ハブにされる展開",
+                    "PCが記憶を失う", "異性NPCに恋愛感情を持たれる", "異性PCに恋愛感情を持たれる", "同性NPCに恋愛感情を持たれる",
+                    "同性PCに恋愛感情を持たれる"
+                ]
+            },
+            {
+                category: "【ED・分岐について】",
+                items: [
+                    "バッドエンド", "メリーバッドエンド", "マルチバッドエンド", "ご都合ハッピーエンド", "後味の悪いED",
+                    "1つしか用意されていないED", "夢オチ", "続編を匂わせるオチ", "メタフィクションが関わるED", "時間遡行を行う",
+                    "パラレルワールド/別世界線へ行く", "PLがエピローグを考えて自由描写", "PC/NPCの記憶が消える", "RP無しで描写のみのED",
+                    "極端に描写の少ないED", "整合性の取れない分岐条件/ED", "ポイント制でのED分岐", "複数のダイスロールでのED分岐",
+                    "1回のダイスロールでのED分岐", "探索者の決断によるED分岐", "KPの裁量による分岐"
+                ]
+            },
+            {
+                category: "【秘匿HO内容・処理等】",
+                items: [
+                    "PCが記憶喪失である", "PCが記憶を改ざんされている", "秘匿情報が後から追加配布される", "ダミー（嘘）の秘匿情報",
+                    "特定のHOのみ情報量や行動が多い", "特定のHOの行動がロストやED分岐に直結する", "PCからPCへの心理学", "他PCへの敵意を抱いている",
+                    "極端に自由度の低いHO", "全員がほぼ共通の秘匿内容", "秘匿を事前に把握している別PCが存在する", "特殊な能力/技能を使う場面がある",
+                    "性別が指定されている", "年齢が指定されている", "外見が指定されている", "性格が指定されている",
+                    "他PCの秘匿を当てる必要がある", "他PCにバレてはいけない秘匿がある", "秘匿無しと見せかけて秘匿が来る",
+                    "PCの中に黒幕が存在する", "秘匿を公開するタイミングの指定"
+                ]
+            },
+            {
+                category: "【その他】",
+                items: [
+                    "セッションの録画", "セッションの見学", "PL発言の多用", "同卓者の自主ロスト", "PCの既知情報をKPが事前に伝える",
+                    "能力値/技能値の低さによるロスト懸念の助言", "非公開の推奨技能をKPが伝える", "KP側で難易度を上げる", "KP側で難易度を下げる",
+                    "KPからRP時間を巻くよう指示", "途中ロストからのコンテニュー", "同一シナリオの周回", "2週目PLとの同卓",
+                    "未通過シナリオの継続PCとの同卓", "KPによる展開の改変", "KPによる根本的な設定の改変", "KPによるNPC設定の改変",
+                    "KPによる他卓NPC/PCの登場", "KPによるエンディングの改変", "KPの恩情で生かされる（序盤〜中盤）",
+                    "KPの恩情で生かされる（終盤）", "地雷回避のための事前情報提供"
+                ]
+            }
+        ];
+
+        const selections = {};
+
+        function init() {
+            const container = document.getElementById('content-main');
+            data.forEach((section, sIdx) => {
+                const sectionDiv = document.createElement('div');
+                sectionDiv.innerHTML = `<h2 class="font-bold text-lg border-l-4 border-slate-800 pl-2 mb-4 mt-6">${section.category}</h2>`;
+                
+                section.items.forEach((item, iIdx) => {
+                    const itemId = `item-${sIdx}-${iIdx}`;
+                    selections[itemId] = null;
+
+                    const row = document.createElement('div');
+                    row.className = 'check-grid';
+                    row.innerHTML = `
+                        <div class="radio-group" id="group-${itemId}">
+                            <div class="radio-btn" onclick="selectItem('${itemId}', 1)">1</div>
+                            <div class="radio-btn" onclick="selectItem('${itemId}', 2)">2</div>
+                            <div class="radio-btn" onclick="selectItem('${itemId}', 3)">3</div>
+                        </div>
+                        <div class="text-sm text-gray-700">${item}</div>
+                    `;
+                    sectionDiv.appendChild(row);
+                });
+                container.appendChild(sectionDiv);
+            });
+        }
+
+        window.selectItem = function(id, val) {
+            const group = document.getElementById(`group-${id}`);
+            const buttons = group.querySelectorAll('.radio-btn');
+            
+            if (selections[id] === val) {
+                selections[id] = null;
+                buttons[val-1].classList.remove(`active-${val}`);
+            } else {
+                selections[id] = val;
+                buttons.forEach((btn, idx) => {
+                    btn.classList.remove('active-1', 'active-2', 'active-3');
+                    if (idx === val - 1) btn.classList.add(`active-${val}`);
+                });
+            }
+        };
+
+        window.downloadText = function() {
+            const name = document.getElementById('user-name').value || "無記名";
+            const remarks = document.getElementById('remarks').value;
+            let text = `CoC 地雷詳細表\n名前：${name}\n\n`;
+            
+            data.forEach((section, sIdx) => {
+                text += `${section.category}\n`;
+                section.items.forEach((item, iIdx) => {
+                    const val = selections[`item-${sIdx}-${iIdx}`] || "-";
+                    text += `[${val}] ${item}\n`;
+                });
+                text += `\n`;
+            });
+
+            text += `備考欄：\n${remarks}\n`;
+
+            const blob = new Blob([text], { type: 'text/plain' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `CoC地雷詳細表_${name}.txt`;
+            a.click();
+        };
+
+        window.resetChecks = function() {
+            Object.keys(selections).forEach(id => {
+                selections[id] = null;
+                const group = document.getElementById(`group-${id}`);
+                if (group) {
+                    group.querySelectorAll('.radio-btn').forEach(btn => {
+                        btn.classList.remove('active-1', 'active-2', 'active-3');
+                    });
+                }
+            });
+            document.getElementById('user-name').value = "";
+            document.getElementById('remarks').value = "";
+        };
+
+        init();
+    </script>
+</body>
+</html>
